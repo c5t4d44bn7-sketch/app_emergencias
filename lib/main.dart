@@ -5,8 +5,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-// CAMBIA ESTA IP POR LA IP LOCAL DE TU ORDENADOR WINDOWS (ej. 192.168.1.35)
-const String servidorIp = "192.168.1.XX:8000";
+// Variable global editable desde la pantalla inicial
+String servidorIp = "192.168.1.101:8000";
 
 void main() {
   runApp(const EmergenciasApp());
@@ -26,9 +26,16 @@ class EmergenciasApp extends StatelessWidget {
   }
 }
 
-// --- PANTALLA 1: SELECTOR DE ROL (PACIENTE O SANITARIO) ---
-class SelectorRolScreen extends StatelessWidget {
+// --- PANTALLA 1: SELECTOR DE ROL E IP DEL SERVIDOR ---
+class SelectorRolScreen extends StatefulWidget {
   const SelectorRolScreen({super.key});
+
+  @override
+  State<SelectorRolScreen> createState() => _SelectorRolScreenState();
+}
+
+class _SelectorRolScreenState extends State<SelectorRolScreen> {
+  final TextEditingController _ipController = TextEditingController(text: servidorIp);
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +48,16 @@ class SelectorRolScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Icon(Icons.health_and_safety, size: 80, color: Colors.red),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _ipController,
+              decoration: const InputDecoration(
+                labelText: 'IP del Servidor (ej. 192.168.1.38:8000)',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.dns),
+              ),
+              onChanged: (valor) => servidorIp = valor.trim(),
+            ),
             const SizedBox(height: 30),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
@@ -50,10 +67,13 @@ class SelectorRolScreen extends StatelessWidget {
               ),
               icon: const Icon(Icons.sos, size: 30),
               label: const Text('MODO PACIENTE (SOS)', style: TextStyle(fontSize: 18)),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PacienteScreen()),
-              ),
+              onPressed: () {
+                servidorIp = _ipController.text.trim();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PacienteScreen()),
+                );
+              },
             ),
             const SizedBox(height: 20),
             OutlinedButton.icon(
@@ -62,10 +82,13 @@ class SelectorRolScreen extends StatelessWidget {
               ),
               icon: const Icon(Icons.medical_services, size: 30),
               label: const Text('MODO SANITARIO (Guardia)', style: TextStyle(fontSize: 18)),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SanitarioScreen()),
-              ),
+              onPressed: () {
+                servidorIp = _ipController.text.trim();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SanitarioScreen()),
+                );
+              },
             ),
           ],
         ),
@@ -73,6 +96,7 @@ class SelectorRolScreen extends StatelessWidget {
     );
   }
 }
+
 
 // --- PANTALLA 2: APP DEL PACIENTE ---
 class PacienteScreen extends StatefulWidget {

@@ -1,37 +1,20 @@
 workflows:
-  ios-workflow:
-    name: Compilar App Emergencias para iPhone
+  ios-sin-firma:
+    name: Compilar iOS sin firma (Sideloadly)
     max_build_duration: 60
-    instance_type: mac_mini_m2
-    integrations:
-      app_store_connect: MiCuentaApple # Nombre que pondrás en Codemagic
+    instance_type: mac_mini_m1
     environment:
-      ios_signing:
-        distribution_type: ad_hoc # Permite instalar directo en tus iPhone registrados
-        bundle_identifier: com.tuempresa.emergencias # Cambia esto por tu ID único
       flutter: stable
       xcode: latest
-      cocoapods: default
     scripts:
-      - name: Instalar dependencias de Flutter
+      - name: Instalar paquetes
+        script: flutter pub get
+      - name: Compilar app sin firma
+        script: flutter build ios --release --no-codesign
+      - name: Empaquetar IPA
         script: |
-          flutter packages pub get
-      - name: Instalar Pods de iOS
-        script: |
-          find . -name "Podfile" -execdir pod install \;
-      - name: Aplicar firma de código de Apple
-        script: |
-          xcode-project use-profiles
-      - name: Compilar IPA para iPhone
-        script: |
-          flutter build ipa --release \
-            --export-options-plist=/Users/builder/export_options.plist
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa && zip -r app_emergencias.ipa Payload
     artifacts:
       - build/ios/ipa/*.ipa
-    publishing:
-      email:
-        recipients:
-          - tu_correo@ejemplo.com # Recibirás el enlace de descarga aquí
-        notify:
-          success: true
-          failure: true

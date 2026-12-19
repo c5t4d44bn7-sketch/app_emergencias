@@ -5,8 +5,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-// Variable global editable desde la pantalla inicial
-String servidorIp = "192.168.1.38:8000";
+// Dirección fija de tu servidor en AWS (sin http:// ni puerto)
+const String servidorIp = "TU_IP_PUBLICA_AWS";
 
 void main() {
   runApp(const EmergenciasApp());
@@ -26,19 +26,11 @@ class EmergenciasApp extends StatelessWidget {
   }
 }
 
-// --- PANTALLA 1: INICIO CON LOS DOS BOTONES DIFERENCIADOS ---
-class SelectorRolScreen extends StatefulWidget {
+// --- PANTALLA 1: INICIO LIMPIO CON LOS DOS BOTONES SOS ---
+class SelectorRolScreen extends StatelessWidget {
   const SelectorRolScreen({super.key});
 
-  @override
-  State<SelectorRolScreen> createState() => _SelectorRolScreenState();
-}
-
-class _SelectorRolScreenState extends State<SelectorRolScreen> {
-  final TextEditingController _ipController = TextEditingController(text: servidorIp);
-
-  void _irAPantallaEmergencia(bool esTercero) {
-    servidorIp = _ipController.text.trim();
+  void _irAPantallaEmergencia(BuildContext context, bool esTercero) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -51,24 +43,20 @@ class _SelectorRolScreenState extends State<SelectorRolScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Sistema de Emergencias 112')),
-      body: SingleChildScrollView(
+      body: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.health_and_safety, size: 70, color: Colors.red),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _ipController,
-              decoration: const InputDecoration(
-                labelText: 'IP del Servidor (ej. 192.168.1.38:8000)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.dns),
-                isDense: true,
-              ),
-              onChanged: (valor) => servidorIp = valor.trim(),
+            const Icon(Icons.health_and_safety, size: 80, color: Colors.red),
+            const SizedBox(height: 12),
+            const Text(
+              'Asistencia Médica Inmediata',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 36),
 
             // BOTÓN 1: SOY EL AFECTADO
             ElevatedButton.icon(
@@ -88,7 +76,7 @@ class _SelectorRolScreenState extends State<SelectorRolScreen> {
                       style: TextStyle(fontSize: 12, color: Colors.white70)),
                 ],
               ),
-              onPressed: () => _irAPantallaEmergencia(false),
+              onPressed: () => _irAPantallaEmergencia(context, false),
             ),
 
             const SizedBox(height: 18),
@@ -111,10 +99,10 @@ class _SelectorRolScreenState extends State<SelectorRolScreen> {
                       style: TextStyle(fontSize: 12, color: Colors.white70)),
                 ],
               ),
-              onPressed: () => _irAPantallaEmergencia(true),
+              onPressed: () => _irAPantallaEmergencia(context, true),
             ),
 
-            const Divider(height: 44),
+            const Divider(height: 48),
 
             // BOTÓN 3: ACCESO SANITARIO
             OutlinedButton.icon(
@@ -125,7 +113,6 @@ class _SelectorRolScreenState extends State<SelectorRolScreen> {
               icon: const Icon(Icons.medical_services, size: 28),
               label: const Text('MODO SANITARIO (Guardia)', style: TextStyle(fontSize: 16)),
               onPressed: () {
-                servidorIp = _ipController.text.trim();
                 Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const SanitarioScreen()),
@@ -138,6 +125,7 @@ class _SelectorRolScreenState extends State<SelectorRolScreen> {
     );
   }
 }
+
 
 // --- PANTALLA 2: ENVÍO DE EMERGENCIA (ADAPTADA A AFECTADO O TERCERO) ---
 class PacienteScreen extends StatefulWidget {

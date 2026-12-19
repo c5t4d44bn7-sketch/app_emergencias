@@ -6,7 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 // Dirección fija de tu servidor en AWS (sin http:// ni puerto)
-const String servidorIp = "TU_IP_PUBLICA_AWS";
+const String servidorIp = "34.253.186.253";
 
 void main() {
   runApp(const EmergenciasApp());

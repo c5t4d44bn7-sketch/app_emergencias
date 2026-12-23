@@ -1,12 +1,13 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
-
 // Dirección fija de tu servidor en AWS (sin http:// ni puerto)
 const String servidorIp = "34.253.186.253";
+const String pacienteId = "PAC-IPHONE-01";
 
 void main() {
   runApp(const EmergenciasApp());
@@ -42,7 +43,26 @@ class SelectorRolScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sistema de Emergencias 112')),
+      appBar: AppBar(
+        title: const Text('Sistema de Emergencias 112'),
+        actions: [
+          IconButton(
+            tooltip: 'Mi Perfil Médico',
+            icon: const Icon(Icons.medical_information),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => PerfilMedicoScreen(
+                    pacienteId: pacienteId,
+                    apiUrl: "http://$servidorIp:8000", // Ajusta el puerto si es necesario
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
@@ -121,6 +141,57 @@ class SelectorRolScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// --- PERFIL MÉDICO DEL PACIENTE ---
+class PerfilMedicoScreen extends StatelessWidget {
+  const PerfilMedicoScreen({
+    super.key,
+    required this.pacienteId,
+    required this.apiUrl,
+  });
+
+  final String pacienteId;
+  final String apiUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Mi Perfil Médico'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Icon(Icons.medical_information,
+              size: 72, color: Colors.red),
+          const SizedBox(height: 12),
+          Text(
+            'Paciente: $pacienteId',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 24),
+          const ListTile(
+            leading: Icon(Icons.favorite),
+            title: Text('Antecedentes'),
+            subtitle: Text('Hipertensión arterial'),
+          ),
+          const ListTile(
+            leading: Icon(Icons.warning_amber),
+            title: Text('Alergias'),
+            subtitle: Text('Penicilina'),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Servidor: $apiUrl',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.grey),
+          ),
+        ],
       ),
     );
   }
@@ -332,12 +403,102 @@ style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
 }
 }
 // --- PANTALLA 3: APP DEL SANITARIO (CON DISTINCIÓN DE TESTIGO/PACIENTE) ---
-class SanitarioScreen extends StatefulWidget {
-const SanitarioScreen({super.key});
-@override
-State createState() => _SanitarioScreenState();
+// 1. Función para descargar y abrir el PDF en el dispositivo del sanitario
+Future<void> abrirInformePaciente(
+  BuildContext context,
+  String apiUrl,
+  int informeId,
+  String nombreArchivo,
+) async {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('Descargando informe: $nombreArchivo...')),
+  );
+
+  try {
+    final url = Uri.parse('$apiUrl/api/v1/informes/$informeId/descargar');
+    final res = await http.get(url);
+
+    if (res.statusCode == 200) {
+      final dir = Directory.systemTemp;
+      final file = File('${dir.path}/$nombreArchivo');
+      await file.writeAsBytes(res.bodyBytes);
+      await launchUrl(
+        Uri.file(file.path),
+        mode: LaunchMode.externalApplication,
+      );
+    } else {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Error al descargar el informe PDF')),
+        );
+      }
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error de red: $e')),
+      );
+    }
+  }
 }
-class _SanitarioScreenState extends State {
+
+// 2. Widget reutilizable para insertar dentro de la tarjeta de alerta del sanitario
+class SeccionInformesAlerta extends StatelessWidget {
+  final List<dynamic> informesPdf;
+  final bool esTercero;
+  final String apiUrl;
+
+  const SeccionInformesAlerta({
+    super.key,
+    required this.informesPdf,
+    required this.esTercero,
+    required this.apiUrl,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (esTercero || informesPdf.isEmpty) {
+      return const SizedBox.shrink(); // No muestra nada si es tercero o no hay PDFs
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Divider(),
+        const Text(
+          'Informes Médicos del Paciente:',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: informesPdf.map((inf) {
+            return ActionChip(
+              avatar: const Icon(Icons.picture_as_pdf, color: Colors.red, size: 18),
+              label: Text(inf['nombre_archivo']),
+              onPressed: () => abrirInformePaciente(
+                context,
+                apiUrl,
+                inf['id'],
+                inf['nombre_archivo'],
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+}
+
+class SanitarioScreen extends StatefulWidget {
+  const SanitarioScreen({super.key});
+
+  @override
+  State<SanitarioScreen> createState() => _SanitarioScreenState();
+}
+
+class _SanitarioScreenState extends State<SanitarioScreen> {
 late WebSocketChannel _channel;
 Map<String, dynamic>? _emergenciaActiva;
 String _informeIA = "Esperando análisis de Nemotron 3 Ultra...";

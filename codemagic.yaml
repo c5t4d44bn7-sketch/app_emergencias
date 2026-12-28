@@ -1,6 +1,6 @@
 workflows:
   ios-unsigned:
-    name: Generar IPA sin firmar
+    name: Generar IPA app_emergencias
     instance_type: mac_mini_m1
     max_build_duration: 60
     environment:
@@ -26,9 +26,9 @@ workflows:
             DEVELOPMENT_TEAM=""
       - name: Empaquetar archivo .ipa
         script: |
-          mkdir -p build/ios/ipa/Payload
-          cp -r build/ios/Build/Products/Release-iphoneos/Runner.app build/ios/ipa/Payload/
+          mkdir -p Payload
+          cp -r build/ios/Build/Products/Release-iphoneos/Runner.app Payload/
           cd build/ios/ipa
-          zip -r app_sin_firmar.ipa Payload
+          zip -r app_emergencias.ipa Payload
     artifacts:
-      - build/ios/ipa/app_emergencias.ipa
+      - app_emergencias.ipa

@@ -1,12 +1,13 @@
 import 'dart:convert';
-import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
+import 'perfil_medico_screen.dart'; // Importa la pantalla editable con PDFs
+
 // Dirección fija de tu servidor en AWS (sin http:// ni puerto)
 const String servidorIp = "34.253.186.253";
+const String apiUrl = "http://$servidorIp";
 const String pacienteId = "PAC-IPHONE-01";
 
 void main() {
@@ -21,15 +22,18 @@ class EmergenciasApp extends StatelessWidget {
     return MaterialApp(
       title: 'Red Emergencias 112',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(primarySwatch: Colors.red, useMaterial3: true),
-      home: const SelectorRolScreen(),
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.red),
+        useMaterial3: true,
+      ),
+      home: const InicioPacienteScreen(),
     );
   }
 }
 
 // --- PANTALLA 1: INICIO LIMPIO CON LOS DOS BOTONES SOS ---
-class SelectorRolScreen extends StatelessWidget {
-  const SelectorRolScreen({super.key});
+class InicioPacienteScreen extends StatelessWidget {
+  const InicioPacienteScreen({super.key});
 
   void _irAPantallaEmergencia(BuildContext context, bool esTercero) {
     Navigator.push(
@@ -53,9 +57,9 @@ class SelectorRolScreen extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => PerfilMedicoScreen(
+                  builder: (context) => const PerfilMedicoScreen(
                     pacienteId: pacienteId,
-                    apiUrl: "http://$servidorIp:8000", // Ajusta el puerto si es necesario
+                    apiUrl: apiUrl,
                   ),
                 ),
               );
@@ -121,66 +125,12 @@ class SelectorRolScreen extends StatelessWidget {
               ),
               onPressed: () => _irAPantallaEmergencia(context, true),
             ),
-
-            const Divider(height: 48),            
           ],
         ),
       ),
     );
   }
 }
-
-// --- PERFIL MÉDICO DEL PACIENTE ---
-class PerfilMedicoScreen extends StatelessWidget {
-  const PerfilMedicoScreen({
-    super.key,
-    required this.pacienteId,
-    required this.apiUrl,
-  });
-
-  final String pacienteId;
-  final String apiUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mi Perfil Médico'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Icon(Icons.medical_information,
-              size: 72, color: Colors.red),
-          const SizedBox(height: 12),
-          Text(
-            'Paciente: $pacienteId',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 24),
-          const ListTile(
-            leading: Icon(Icons.favorite),
-            title: Text('Antecedentes'),
-            subtitle: Text('Hipertensión arterial'),
-          ),
-          const ListTile(
-            leading: Icon(Icons.warning_amber),
-            title: Text('Alergias'),
-            subtitle: Text('Penicilina'),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Servidor: $apiUrl',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.grey),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 
 // --- PANTALLA 2: ENVÍO DE EMERGENCIA (ADAPTADA A AFECTADO O TERCERO) ---
 class PacienteScreen extends StatefulWidget {
@@ -196,7 +146,6 @@ class _PacienteScreenState extends State<PacienteScreen> {
   bool _enviando = false;
   String _estadoMensaje = "";
 
-  // Chips rápidos para emergencias por terceros o dificultad al escribir
   final List<String> _opcionesRapidas = [
     "Inconsciente",
     "No respira / Dificultad",
@@ -205,6 +154,12 @@ class _PacienteScreenState extends State<PacienteScreen> {
     "Sangrado abundante"
   ];
   final Set<String> _seleccionadas = {};
+
+  @override
+  void dispose() {
+    _sintomasController.dispose();
+    super.dispose();
+  }
 
   Future<void> _activarEmergencia() async {
     setState(() {
@@ -223,7 +178,6 @@ class _PacienteScreenState extends State<PacienteScreen> {
 
       setState(() => _estadoMensaje = "Alertando al sanitario más cercano...");
 
-      // Combinar chips seleccionados + texto escrito
       List<String> detalles = [..._seleccionadas];
       if (_sintomasController.text.trim().isNotEmpty) {
         detalles.add(_sintomasController.text.trim());
@@ -233,10 +187,10 @@ class _PacienteScreenState extends State<PacienteScreen> {
           : detalles.join(" | ");
 
       final respuesta = await http.post(
-        Uri.parse("http://$servidorIp/api/v1/emergencia"),
+        Uri.parse("$apiUrl/api/v1/emergencia"),
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({
-          "paciente_id": "PAC-IPHONE-01",
+          "paciente_id": pacienteId,
           "nombre_paciente": "Usuario iPhone",
           "es_tercero": widget.esTercero,
           "ubicacion": {
@@ -251,7 +205,7 @@ class _PacienteScreenState extends State<PacienteScreen> {
       );
 
       if (respuesta.statusCode == 200) {
-        final datos = jsonDecode(respuesta.body);
+        final datos = jsonDecode(utf8.decode(respuesta.bodyBytes));
         setState(() {
           _estadoMensaje =
               "✅ Asignado: ${datos['sanitario_asignado']} (${datos['distancia_km']} km).\nLlamando al 112...";
@@ -293,7 +247,10 @@ class _PacienteScreenState extends State<PacienteScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(widget.esTercero ? Icons.info_outline : Icons.medical_information, color: colorTema),
+                  Icon(
+                    widget.esTercero ? Icons.info_outline : Icons.medical_information,
+                    color: colorTema,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -307,24 +264,24 @@ class _PacienteScreenState extends State<PacienteScreen> {
               ),
             ),
             const SizedBox(height: 16),
-
-            // Selección rápida en 1 toque
             const Align(
               alignment: Alignment.centerLeft,
-              child: Text("Selección rápida (toca lo que ocurra):",
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              child: Text(
+                "Selección rápida (toca lo que ocurra):",
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
-const SizedBox(height: 8),
-Wrap(
-spacing: 8,
-children: _opcionesRapidas.map((opcion) {
-final bool activa = _seleccionadas.contains(opcion);
-return FilterChip(
-label: Text(opcion),
-selected: activa,
-selectedColor: colorTema.withOpacity(0.25),
-onSelected: (val) {
-setState(() {
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: _opcionesRapidas.map((opcion) {
+                final bool activa = _seleccionadas.contains(opcion);
+                return FilterChip(
+                  label: Text(opcion),
+                  selected: activa,
+                  selectedColor: colorTema.withOpacity(0.25),
+                  onSelected: (val) {
+                    setState(() {
 if (val) {
 _seleccionadas.add(opcion);
 } else {
@@ -369,7 +326,10 @@ child: _enviando
 'ENVIAR\nSOS 112',
 textAlign: TextAlign.center,
 style: TextStyle(
-color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+color: Colors.white,
+fontSize: 28,
+fontWeight: FontWeight.bold,
+),
 ),
 ),
 ),

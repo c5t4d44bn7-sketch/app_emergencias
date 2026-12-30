@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:open_filex/open_filex.dart';
 
 class PerfilMedicoScreen extends StatefulWidget {
   final String pacienteId;
-  final String apiUrl; // Ej: "http://10.0.2.2:8000" (sin barra al final)
+  final String apiUrl; // Ej: "http://34.253.186.253" (sin barra al final)
 
   const PerfilMedicoScreen({
     super.key,
@@ -106,11 +109,42 @@ class _PerfilMedicoScreenState extends State<PerfilMedicoScreen> {
     }
   }
 
-  Future<void> _adjuntarPdfs() async {
-    _mostrarMensaje(
-      'La selección de PDF requiere añadir file_picker al proyecto.',
-    );
+     Future<void> _adjuntarPdfs() async {
+    try {
+      final List<PlatformFile> files = await FilePicker.pickFiles(        
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+
+      if (files.isEmpty) return;
+
+      _mostrarMensaje('Subiendo informes PDF...');
+
+      for (final file in files) {
+        final filePath = file.path;
+        if (filePath == null) continue;
+
+        final uri = Uri.parse(
+          '${widget.apiUrl}/api/v1/perfil-medico/${widget.pacienteId}/informes',
+        );
+        final request = http.MultipartRequest('POST', uri);
+        request.files.add(
+          await http.MultipartFile.fromPath('archivo', filePath),
+        );
+
+        final streamedResponse = await request.send();
+        if (streamedResponse.statusCode != 200) {
+          _mostrarMensaje('Error subiendo: ${file.name}');
+        }
+      }
+
+      _mostrarMensaje('Informes subidos correctamente');
+      await _cargarPerfil();
+    } catch (e) {
+      _mostrarMensaje('Error al seleccionar archivo: $e');
+    }
   }
+
 
   Future<void> _abrirPdf(int informeId, String nombreArchivo) async {
     _mostrarMensaje('Descargando $nombreArchivo...');
@@ -119,26 +153,14 @@ class _PerfilMedicoScreenState extends State<PerfilMedicoScreen> {
       final res = await http.get(url);
 
       if (res.statusCode == 200) {
-        final nombreSeguro = nombreArchivo
-            .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-        final file = File('${Directory.systemTemp.path}${Platform.pathSeparator}$nombreSeguro');
+        final nombreSeguro = nombreArchivo.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+        final dir = await getTemporaryDirectory();
+        final file = File('${dir.path}/$nombreSeguro');
         await file.writeAsBytes(res.bodyBytes);
 
-        ProcessResult resultado;
-        if (Platform.isWindows) {
-          resultado = await Process.run(
-            'cmd',
-            ['/c', 'start', '', file.path],
-            runInShell: true,
-          );
-        } else if (Platform.isMacOS) {
-          resultado = await Process.run('open', [file.path]);
-        } else {
-          resultado = await Process.run('xdg-open', [file.path]);
-        }
-
-        if (resultado.exitCode != 0) {
-          _mostrarMensaje('No se pudo abrir el PDF.');
+        final resultado = await OpenFilex.open(file.path);
+        if (resultado.type != ResultType.done) {
+          _mostrarMensaje('No se pudo abrir el PDF: ${resultado.message}');
         }
       } else {
         _mostrarMensaje('No se pudo descargar el informe (${res.statusCode})');
@@ -272,12 +294,11 @@ class _PerfilMedicoScreenState extends State<PerfilMedicoScreen> {
               if (_informes.isEmpty)
                 const Text(
                   'No hay informes médicos adjuntos.',
-                  style: TextStyle(color: Colors.grey),
-                )
-              else
-                ListView.builder(
-                  shrinkWrap: true,
-
+style: TextStyle(color: Colors.grey),
+)
+else
+ListView.builder(
+shrinkWrap: true,
 physics: const NeverScrollableScrollPhysics(),
 itemCount: _informes.length,
 itemBuilder: (context, index) {

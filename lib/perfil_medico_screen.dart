@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:http_parser/http_parser.dart';
 
 class PerfilMedicoScreen extends StatefulWidget {
   final String pacienteId;
@@ -109,9 +110,9 @@ class _PerfilMedicoScreenState extends State<PerfilMedicoScreen> {
     }
   }
 
-     Future<void> _adjuntarPdfs() async {
+  Future<void> _adjuntarPdfs() async {
     try {
-      final List<PlatformFile> files = await FilePicker.pickFiles(        
+      final List<PlatformFile> files = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf'],
       );
@@ -119,6 +120,7 @@ class _PerfilMedicoScreenState extends State<PerfilMedicoScreen> {
       if (files.isEmpty) return;
 
       _mostrarMensaje('Subiendo informes PDF...');
+      int subidosOk = 0;
 
       for (final file in files) {
         final filePath = file.path;
@@ -129,22 +131,30 @@ class _PerfilMedicoScreenState extends State<PerfilMedicoScreen> {
         );
         final request = http.MultipartRequest('POST', uri);
         request.files.add(
-          await http.MultipartFile.fromPath('archivo', filePath),
+          await http.MultipartFile.fromPath(
+            'archivo',
+            filePath,
+            contentType: MediaType('application', 'pdf'),
+          ),
         );
 
         final streamedResponse = await request.send();
-        if (streamedResponse.statusCode != 200) {
-          _mostrarMensaje('Error subiendo: ${file.name}');
+        if (streamedResponse.statusCode == 200) {
+          subidosOk++;
+        } else {
+          final respBody = await streamedResponse.stream.bytesToString();
+          _mostrarMensaje('Error (${streamedResponse.statusCode}) en ${file.name}: $respBody');
         }
       }
 
-      _mostrarMensaje('Informes subidos correctamente');
-      await _cargarPerfil();
+      if (subidosOk > 0) {
+        _mostrarMensaje('$subidosOk informe(s) subido(s) correctamente');
+        await _cargarPerfil();
+      }
     } catch (e) {
       _mostrarMensaje('Error al seleccionar archivo: $e');
     }
   }
-
 
   Future<void> _abrirPdf(int informeId, String nombreArchivo) async {
     _mostrarMensaje('Descargando $nombreArchivo...');

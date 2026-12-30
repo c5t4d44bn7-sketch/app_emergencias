@@ -198,9 +198,7 @@ class _PacienteScreenState extends State<PacienteScreen> {
             "longitud": posicion.longitude,
           },
           "sintomas_texto": textoFinalSintomas,
-          "antecedentes": widget.esTercero
-              ? null
-              : "Hipertensión arterial, alergia a penicilina"
+            "antecedentes": widget.esTercero ? null : null,
         }),
       );
 

@@ -10,8 +10,10 @@ workflows:
     scripts:
       - name: Instalar dependencias Flutter
         script: flutter pub get
-      - name: Generar archivos de configuración iOS
-        script: flutter build ios --release --no-codesign --config-only
+      - name: Generar configuración iOS y Pods
+        script: |
+          flutter build ios --release --no-codesign --config-only
+          cd ios && pod install --repo-update
       - name: Compilar con xcodebuild sin firma
         script: |
           cd ios
